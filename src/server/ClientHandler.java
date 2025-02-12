@@ -1,8 +1,12 @@
 package server;
 
 import org.w3c.dom.Document;
+import org.w3c.dom.NodeList;
+
+import utils.Logger;
 import utils.XMLManager;
 
+import javax.swing.text.html.parser.Element;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.BufferedReader;
@@ -15,6 +19,7 @@ import java.net.Socket;
 
 public class ClientHandler implements Runnable {
     private final Socket socket;
+    private static Logger logger = new Logger(Server.class.getName());
 
     public ClientHandler(Socket socket) {
         this.socket = socket;
@@ -30,12 +35,13 @@ public class ClientHandler implements Runnable {
         ){
             String request;
             while ((request = in.readLine()) != null) {
-                System.out.println("Received: " + request);
+                logger.info("Received from socket " + socket.getPort() + " : " + request);
                 String response = processRequest(request);
                 out.println(response);
+                logger.error("Sent to socket " + socket.getPort() + " : " + response);
             }
         } catch (IOException e) {
-            System.err.println("Client connection error: " + e.getMessage());
+            logger.error("Client connection error: " + e.getMessage());
         }
     }
 
@@ -56,6 +62,8 @@ public class ClientHandler implements Runnable {
             String operation = doc.getDocumentElement().getNodeName();
 
             switch (operation) {
+                case "login":
+                return verifyLogin(doc);
                 case "getSpice":
                 return XMLManager.readXML("data/spices.xml");
                 case "getUsers":
@@ -72,6 +80,25 @@ public class ClientHandler implements Runnable {
             e.printStackTrace();
             return "<response><status>error</status></response>";
         }
+    }
+
+    private String verifyLogin(Document doc) {
+        Document usersDoc = XMLManager.readXMLDocument("users");
+        NodeList users = usersDoc.getElementsByTagName("user");
+        String useername = doc.getElementsByTagName("username").item(0).getTextContent();
+        String password = doc.getElementsByTagName("password").item(0).getTextContent();
+
+        String role;
+        for (int i = 0; i < users.getLength(); i++) {
+            Element userElement = (Element) users.item(i);
+            String storedUsername = userElement.getElementsByTagName("username").item(0).getTextContent();
+            String storedPassword = userElement.getElementsByTagName("password").item(0).getTextContent();
+            if (storedUsername.equals(username) && storedPassword.equals(password)) {
+                role = userElement.getElementsByTagName("role").item(0).getTextContent();
+                return XMLManager.createLoginResXML("ok", role);
+            }
+        }
+        return XMLManager.createLoginResXML("fail", "");
     }
 }
 
