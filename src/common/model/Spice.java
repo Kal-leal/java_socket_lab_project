@@ -3,13 +3,14 @@ package common.model;
 
 public class Spice {
     private String name;
+    private int quantity;
     private double price;
-    private int stock;
+    
 
-    public Spice(String name, double price, int stock) {
+    public Spice(String name, int quantity, double price) {
         this.name = name;
         this.price = price;
-        this.stock = stock;
+        this.quantity = quantity;
     }
 
     public String getName() {
@@ -20,7 +21,7 @@ public class Spice {
         return price;
     }
 
-    public int getStock() {
-        return stock;
+    public int getQuantity() {
+        return quantity;
     }
 }
