@@ -3,7 +3,7 @@ package server;
 import org.w3c.dom.Document;
 import org.w3c.dom.NodeList;
 
-import utils.Logger;
+import common.Logger;
 import utils.XMLManager;
 
 import javax.swing.text.html.parser.Element;

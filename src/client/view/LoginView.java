@@ -1,4 +1,4 @@
-package client.view.components;
+package client.view;
 
 import client.controller.LoginController;
 
