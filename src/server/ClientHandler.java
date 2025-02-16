@@ -1,51 +1,45 @@
 package server;
 
+import common.Logger;
+import common.XMLHelper;
 import org.w3c.dom.Document;
+import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
-import common.Logger;
-import utils.XMLManager;
-
-import javax.swing.text.html.parser.Element;
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.BufferedReader;
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.Socket;
 
 public class ClientHandler implements Runnable {
     private final Socket socket;
-    private static Logger logger = new Logger(Server.class.getName());
+    private final Logger logger = new Logger(this.getClass().getName());
 
     public ClientHandler(Socket socket) {
         this.socket = socket;
     }
-/**
- * It handles communication with a connection of client in a separate threads.
- * Reads incoming request, process, and sends response.
- */
+
+    @Override
     public void run() {
-        try (
-            BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
-            PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
-        ){
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
+             PrintWriter out = new PrintWriter(socket.getOutputStream(), true)) {
+
             String request;
             while ((request = in.readLine()) != null) {
                 logger.info("Received from socket " + socket.getPort() + " : " + request);
                 String response = processRequest(request);
-                out.println(response);
-                logger.error("Sent to socket " + socket.getPort() + " : " + response);
+                if (response != null) {
+                    out.println(response);
+                    logger.info("Sent to socket " + socket.getPort() + " : " + response);
+                }
             }
         } catch (IOException e) {
             logger.error("Client connection error: " + e.getMessage());
         }
     }
 
-    /**
+     /**
      * It process the client's XML request and return a corresponsing response
      * Read and analyze the XML message (client request) and XMLManager handle the request.
      * @param request The XML format
@@ -53,30 +47,49 @@ public class ClientHandler implements Runnable {
      */
     private String processRequest(String request) {
         try {
-            DocumentBuilderFactory dFactory = DocumentBuilderFactory.newInstance();
-            DocumentBuilder dBuilder = dFactory.newDocumentBuilder();
-            InputStream is = new ByteArrayInputStream(request.getBytes());
-            Document doc = dBuilder.parse(is);
-            doc.getDocumentElement().normalize();
-            
-            String operation = doc.getDocumentElement().getNodeName();
+            Document doc = XMLHelper.convertStringToDocument(request);
+            String operation = doc.getDocumentElement().getFirstChild().getNodeName();
 
+            // Process different operations
             switch (operation) {
                 case "login":
-                return verifyLogin(doc);
-                case "getSpice":
-                return XMLManager.readXML("data/spices.xml");
+                    return verifyLogin(doc);
                 case "getUsers":
-                return XMLManager.readXML("data/users.xml");
+                    return XMLManager.readXMLData("data/users.xml");
+                case "getUser":
+                    return XMLManager.readXMLData("data/users.xml");
                 case "addUser":
-                return XMLManager.addUser(doc);
+                    return XMLManager.addUser(doc);
+                case "deleteuser":
+                    return "";
+                case "updateuser":
+                    return "";
+                case "getSpices":
+                    return XMLManager.readXMLData("data/spices.xml");
+                case "getSpice":
+                    return "";
                 case "addSpice":
-                return XMLManager.addSpice(doc);
+                    return XMLManager.addSpice(doc);
+                case "deleteSpice":
+                    return XMLManager.addSpice(doc);
+                case "updateSpice":
+                    return "";
+                case "getOrders":
+                    return XMLManager.readXMLData("data/spices.xml");
+                case "getOrder":
+                    return "";
+                case "addOrder":
+                    return XMLManager.addSpice(doc);
+                case "deleteOrder":
+                    return XMLManager.addSpice(doc);
+                case "updateOrder":
+                    return "";
+                case "status":
+                    return null;
                 default:
-                return "<response><status>error</status><message>Invalid operation</message></response?";
+                    return "<response><status>error</status><message>Invalid operation</message></response>";
             }
         } catch (Exception e) {
-            // TODO: handle exception
             e.printStackTrace();
             return "<response><status>error</status></response>";
         }
@@ -92,9 +105,8 @@ public class ClientHandler implements Runnable {
     private String verifyLogin(Document doc) {
         Document usersDoc = XMLManager.readXMLDocument("users");
         NodeList users = usersDoc.getElementsByTagName("user");
-        String useername = doc.getElementsByTagName("username").item(0).getTextContent();
+        String username = doc.getElementsByTagName("username").item(0).getTextContent();
         String password = doc.getElementsByTagName("password").item(0).getTextContent();
-
         String role;
         for (int i = 0; i < users.getLength(); i++) {
             Element userElement = (Element) users.item(i);
@@ -107,5 +119,6 @@ public class ClientHandler implements Runnable {
         }
         return XMLManager.createLoginResXML("fail", "");
     }
-}
 
+
+}
