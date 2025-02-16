@@ -1,5 +1,3 @@
-package server;
-
 import common.Logger;
 import common.XMLHelper;
 import org.w3c.dom.Document;
