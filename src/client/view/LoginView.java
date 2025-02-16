@@ -1,7 +1,5 @@
 package client.view;
 
-import client.controller.LoginController;
-
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.ActionListener;
@@ -11,7 +9,7 @@ public class LoginView extends JPanel {
     private final JPasswordField txtPassword;
     private final JButton btnLogin;
 
-    public LoginView(CardLayout cardLayout, JPanel cardPanel) {
+    public LoginView(MainView mainView, CardLayout cardLayout, JPanel cardPanel) {
         setLayout(new GridBagLayout());
         setPreferredSize(new Dimension(300, 200));
         setBorder(BorderFactory.createEmptyBorder(50, 50, 50, 50));
@@ -24,7 +22,7 @@ public class LoginView extends JPanel {
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.gridx = 0;
         gbc.gridy = 0;
-        gbc.insets = new Insets(5,5,5,5);
+        gbc.insets = new Insets(5, 5, 5, 5);
         add(lblUsername, gbc);
 
         gbc.gridx = 1;
@@ -64,4 +62,8 @@ public class LoginView extends JPanel {
         JOptionPane.showMessageDialog(this, message);
     }
 
+    public void clearFields() {
+        this.txtPassword.setText("");
+        this.txtUsername.setText("");
+    }
 }
