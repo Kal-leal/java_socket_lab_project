@@ -1,40 +1,64 @@
-package utils;
+package server;
 
-import org.w3c.dom.*;
-import javax.xml.parsers.*;
-import javax.xml.transform.*;
+import common.Logger;
+import common.XMLHelper;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.Transformer;
+import javax.xml.transform.TransformerException;
+import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
-import java.io.*;
+import java.io.File;
+import java.io.FileNotFoundException;
 
 public class XMLManager {
+    private static final Logger logger = new Logger("XMLManager");
+
     /**
      * Reads the content of an XML file and returns it as a string.
      *
      * @param filename Path to the XML file.
      * @return The XML content as a string.
      */
-    public static String readXML(String filename) {
+    public static String readXMLData(String filename) {
         try {
             File file = new File(filename);
-            if (!file.exists()) return "<response><status>file_not_found</status></response>";
+            if (!file.exists()) throw new FileNotFoundException(filename + "not found");
 
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             DocumentBuilder builder = factory.newDocumentBuilder();
             Document doc = builder.parse(file);
-
-            TransformerFactory tf = TransformerFactory.newInstance();
-            Transformer transformer = tf.newTransformer();
-            transformer.setOutputProperty(OutputKeys.INDENT, "yes");
-
-            StringWriter writer = new StringWriter();
-            transformer.transform(new DOMSource(doc), new StreamResult(writer));
-
-            return writer.toString();
+            doc.getDocumentElement().normalize();
+            logger.info(XMLHelper.convertDocumentToString(doc));
+            return "<response>" + XMLHelper.convertDocumentToString(doc) + "</response>";
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.error(e);
             return "<response><status>error</status></response>";
         }
+    }
+
+    public static Document readXMLDocument(String filename) {
+        try {
+            File file = new File("./data/" + filename + ".xml");
+            System.out.println(file.getName());
+            if (!file.exists()) throw new FileNotFoundException(filename + "not found");
+
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            DocumentBuilder builder = factory.newDocumentBuilder();
+            Document doc = builder.parse(file);
+            doc.getDocumentElement().normalize();
+            return doc;
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return null;
     }
 
     /**
@@ -90,8 +114,8 @@ public class XMLManager {
     /**
      * Creates a new XML document or loads an existing one.
      *
-     * @param file         The XML file to be loaded or created.
-     * @param rootElement  The root element name if creating a new document.
+     * @param file        The XML file to be loaded or created.
+     * @param rootElement The root element name if creating a new document.
      * @return The XML document.
      */
     private static Document getOrCreateDocument(File file, String rootElement) {
@@ -132,5 +156,24 @@ public class XMLManager {
         } catch (TransformerException e) {
             throw new RuntimeException("Error saving XML document", e);
         }
+    }
+
+
+    public static String createLoginResXML(String status, String role) {
+        try {
+            Document doc = XMLHelper.createDocument();
+            Element root = doc.createElement("response");
+            Element login = doc.createElement("login");
+            Element s = XMLHelper.createTextElement(doc, "status", status);
+            Element r = XMLHelper.createTextElement(doc, "role", role);
+            login.appendChild(s);
+            login.appendChild(r);
+            root.appendChild(login);
+            doc.appendChild(root);
+            return XMLHelper.convertDocumentToString(doc);
+        } catch (Exception e) {
+            System.out.println(e);
+        }
+        return null;
     }
 }
