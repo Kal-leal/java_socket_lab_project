@@ -82,6 +82,13 @@ public class ClientHandler implements Runnable {
         }
     }
 
+/**
+ * This method verify user account or credentials again from the data stored in XML file.
+ * It extracts the username and password, if it user input match with the exisiting account it
+ * will return a user's role, otherwise it will response an error message
+ * @param doc The XML file containing users credentials
+ * @return It will indicate whether the accound being entered is successful or failed.
+ */
     private String verifyLogin(Document doc) {
         Document usersDoc = XMLManager.readXMLDocument("users");
         NodeList users = usersDoc.getElementsByTagName("user");
