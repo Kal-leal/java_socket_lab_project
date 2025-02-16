@@ -1,4 +1,4 @@
-package client.view;
+package client.view.components;
 
 import javax.swing.*;
 import java.awt.*;
@@ -7,19 +7,28 @@ import java.awt.event.ActionListener;
 public class NavbarView extends JPanel {
     private final JLabel usernameLabel;
     private final JButton btnCart;
+    private final JButton btnSpices;
     private final JButton btnLogout;
     private final JButton btnTransaction;
+    private JButton btnUsers;
 
-    public NavbarView() {
+    public NavbarView(boolean isAdmin) {
         setLayout(new BorderLayout());
         JPanel leftPanel = new JPanel(new FlowLayout());
         usernameLabel = new JLabel();
         leftPanel.add(usernameLabel);
 
         JPanel rightPanel = new JPanel(new FlowLayout());
+
+        if(isAdmin){
+            btnUsers = new JButton("Users");
+            rightPanel.add(btnUsers);
+        }
         btnCart = new JButton("Cart");
+        btnSpices = new JButton("Spices");
         btnLogout = new JButton("Logout");
         btnTransaction = new JButton("Transactions");
+        rightPanel.add(btnSpices);
         rightPanel.add(btnCart);
         rightPanel.add(btnTransaction);
         rightPanel.add(btnLogout);
@@ -37,4 +46,5 @@ public class NavbarView extends JPanel {
     public void addLogoutActionListener(ActionListener listener) {
         btnLogout.addActionListener(listener);
     }
+
 }
