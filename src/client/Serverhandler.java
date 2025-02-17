@@ -55,6 +55,8 @@ public class Serverhandler {
             mainController.getMainView().getDashboardView().getNavbarView().setUsername(username);
             NavbarView updatedView = mainController.getMainView().getDashboardView().setIsAdmin(isAdmin);
             mainController.getDashboardController().addLogoutListener(updatedView);
+            mainController.getDashboardController().addAdminListeners(updatedView);
+            mainController.getDashboardController().addViewCartListener(updatedView);
             Thread listenerThread = new Thread(() -> {
                 String request = "";
                 try {
@@ -84,13 +86,15 @@ public class Serverhandler {
         try {
             Document doc = XMLHelper.convertStringToDocument(request);
             String operation = doc.getDocumentElement().getFirstChild().getNodeName();
-
             // Process different operations
             switch (operation) {
                 case "spices":
                     return parseSpices(doc);
+                case "cart":
+                    return parseCart(doc);
                 case "status":
                     return null;
+
                 default:
                     return "<response><status>error</status><message>Invalid operation</message></response>";
             }
@@ -98,6 +102,10 @@ public class Serverhandler {
             e.printStackTrace();
             return "<response><status>error</status></response>";
         }
+    }
+
+    public List<Spice> getLatestSpices() {
+        return mainController.getDashboardController().getCurrentSpices();
     }
 
     private String parseSpices(Document doc) {
@@ -113,13 +121,163 @@ public class Serverhandler {
             Spice spice = new Spice(name, price, quantity);
             spices.add(spice);
         }
-        mainController.getDashboardController().updateSpicesTable(spices);
+
+        SwingUtilities.invokeLater(() -> {
+            mainController.getDashboardController().updateSpicesTable(spices);
+        });
+
         return null;
     }
 
+    private String parseCart(Document doc) {
+        // 1. Extract cart items from the <response><cart>... or <spices>... element
+        NodeList orderNodes = doc.getElementsByTagName("order");
+        List<Spice> cartItems = new ArrayList<>();
+
+        for (int i = 0; i < orderNodes.getLength(); i++) {
+            Element orderElement = (Element) orderNodes.item(i);
+            Element spiceElement = (Element) orderElement.getElementsByTagName("spice").item(0);
+
+            String name = spiceElement.getElementsByTagName("name").item(0).getTextContent();
+            double price = Double.parseDouble(spiceElement.getElementsByTagName("price").item(0).getTextContent());
+            int quantity = Integer.parseInt(spiceElement.getElementsByTagName("quantity").item(0).getTextContent());
+
+            cartItems.add(new Spice(name, price, quantity));
+        }
+
+        // 2. Schedule the UI update on the Event Dispatch Thread (EDT)
+        SwingUtilities.invokeLater(() -> {
+            // 3. Use the dashboard controller method that specifically updates the cart table
+            mainController.getDashboardController().updateCartTable(cartItems);
+        });
+
+        // We don't need to return anything other than "null" for consistency
+        return null;
+    }
 
     public void setController(MainController controller) {
         this.mainController = controller;
+    }
+
+    public void addToCart(String username, Spice spice) {
+        try {
+            Document doc = XMLHelper.createDocument();
+
+            // Create <request> root
+            Element root = doc.createElement("request");
+
+            // Create <addOrder> element
+            Element addOrderEl = doc.createElement("addToCart");
+
+            // Create <order> element
+            Element orderEl = doc.createElement("order");
+
+            // Add <user> element
+            Element userEl = XMLHelper.createTextElement(doc, "user", username);
+
+            // Add <spice> element with its details
+            Element spiceEl = doc.createElement("spice");
+
+            Element nameEl = XMLHelper.createTextElement(doc, "name", spice.getName());
+            Element priceEl = XMLHelper.createTextElement(doc, "price", String.valueOf(spice.getPrice()));
+            Element qtyEl = XMLHelper.createTextElement(doc, "quantity", String.valueOf(spice.getStock()));
+
+            // Append elements correctly
+            spiceEl.appendChild(nameEl);
+            spiceEl.appendChild(priceEl);
+            spiceEl.appendChild(qtyEl);
+            orderEl.appendChild(userEl);
+            orderEl.appendChild(spiceEl);
+            addOrderEl.appendChild(orderEl);
+            root.appendChild(addOrderEl);
+            doc.appendChild(root);
+
+            // Convert to XML string and send request
+            String xmlString = XMLHelper.convertDocumentToString(doc);
+            log.info("Sending add to cart request: " + xmlString);
+            out.println(xmlString);
+
+        } catch (Exception e) {
+            log.error("Error adding to cart: " + e.toString());
+        }
+    }
+
+    public void getUserCart(String username) {
+        try {
+            Document doc = XMLHelper.createDocument();
+            Element root = doc.createElement("request");
+            Element getCartEl = doc.createElement("getUserCart");
+            Element userEl = XMLHelper.createTextElement(doc, "username", username);
+            getCartEl.appendChild(userEl);
+            root.appendChild(getCartEl);
+            doc.appendChild(root);
+
+            String req = XMLHelper.convertDocumentToString(doc);
+            log.info("Sending: " + req);
+            out.println(req);
+
+        } catch (Exception e) {
+            log.error("Error getting cart: " + e.toString());
+        }
+    }
+
+    //parse cart items from the XML response
+    private List<Spice> parseCartItems(String response) {
+        List<Spice> cartItems = new ArrayList<>();
+        try {
+            Document doc = XMLHelper.convertStringToDocument(response);
+            NodeList spiceNodes = doc.getElementsByTagName("spice");
+
+            for (int i = 0; i < spiceNodes.getLength(); i++) {
+                Element spiceElement = (Element) spiceNodes.item(i);
+                String name = spiceElement.getElementsByTagName("name").item(0).getTextContent();
+                double price = Double.parseDouble(spiceElement.getElementsByTagName("price").item(0).getTextContent());
+                int quantity = Integer.parseInt(spiceElement.getElementsByTagName("quantity").item(0).getTextContent());
+
+                cartItems.add(new Spice(name, price, quantity));
+            }
+        } catch (Exception e) {
+            log.error("Error parsing cart items: " + e.toString());
+        }
+        return cartItems;
+    }
+
+    public void deleteOrder(String username, String spiceName) {
+        try {
+            Document doc = XMLHelper.createDocument();
+            Element root = doc.createElement("request");
+            Element deleteOrderEl = doc.createElement("deleteOrder");
+            Element userEl = XMLHelper.createTextElement(doc, "username", username);
+            Element nameEl = XMLHelper.createTextElement(doc, "name", spiceName);
+            deleteOrderEl.appendChild(userEl);
+            deleteOrderEl.appendChild(nameEl);
+            root.appendChild(deleteOrderEl);
+            doc.appendChild(root);
+
+            String xmlString = XMLHelper.convertDocumentToString(doc);
+            log.info("Sending delete request: " + xmlString);
+            out.println(xmlString);
+        } catch (Exception e) {
+            log.error("Error deleting order: " + e.toString());
+        }
+    }
+
+    public void checkoutCart(String username) {
+        try {
+            Document doc = XMLHelper.createDocument();
+            Element root = doc.createElement("request");
+            Element checkoutEl = doc.createElement("checkoutCart");
+            Element userEl = XMLHelper.createTextElement(doc, "username", username);
+            checkoutEl.appendChild(userEl);
+            root.appendChild(checkoutEl);
+            doc.appendChild(root);
+
+            String xmlString = XMLHelper.convertDocumentToString(doc);
+            log.info("Sending checkout request: " + xmlString);
+            out.println(xmlString);
+        } catch (Exception e) {
+            log.error("Error checking out cart: " + e.toString());
+        }
     }
 
     public String sendRequest(String req) {
@@ -196,6 +354,71 @@ public class Serverhandler {
         return "<addSpice><name>" + spiceName + "</name></addSpice>";
     }
 
+    public void addSpice(String name, int quantity, double price) {
+        try {
+            System.out.println("Adding spice...");
+            Document doc = XMLHelper.createDocument();
+
+            Element root = doc.createElement("request");
+            Element addSpiceEl = doc.createElement("addSpice");
+            Element spiceEl = doc.createElement("spice");
+
+            Element nameEl = XMLHelper.createTextElement(doc, "name", name);
+            Element priceEl = XMLHelper.createTextElement(doc, "price", String.valueOf(price));
+            Element qtyEl = XMLHelper.createTextElement(doc, "quantity", String.valueOf(quantity));
+
+            spiceEl.appendChild(nameEl);
+            spiceEl.appendChild(priceEl);
+            spiceEl.appendChild(qtyEl);
+
+            addSpiceEl.appendChild(spiceEl);
+            root.appendChild(addSpiceEl);
+            doc.appendChild(root);
+
+            String xmlString = XMLHelper.convertDocumentToString(doc);
+            log.info("Sending to server: " + xmlString);
+            out.println(xmlString);
+
+        } catch (Exception e) {
+            log.error(e.toString());
+        }
+    }
+
+    public void updateSpice(String oldName, String newName, int quantity, double price) {
+        try {
+            Document doc = XMLHelper.createDocument();
+
+            // Create XML request
+            Element root = doc.createElement("request");
+            Element updateSpiceEl = doc.createElement("updateSpice");
+            Element spiceEl = doc.createElement("spice");
+
+            Element oldNameEl = XMLHelper.createTextElement(doc, "oldName", oldName);
+            Element newNameEl = XMLHelper.createTextElement(doc, "name", newName);
+            Element priceEl = XMLHelper.createTextElement(doc, "price", String.valueOf(price));
+            Element qtyEl = XMLHelper.createTextElement(doc, "quantity", String.valueOf(quantity));
+
+            spiceEl.appendChild(oldNameEl);
+            spiceEl.appendChild(newNameEl);
+            spiceEl.appendChild(priceEl);
+            spiceEl.appendChild(qtyEl);
+            updateSpiceEl.appendChild(spiceEl);
+            root.appendChild(updateSpiceEl);
+            doc.appendChild(root);
+
+            String xmlString = XMLHelper.convertDocumentToString(doc);
+            log.info("Sending update request: " + xmlString);
+            out.println(xmlString);
+
+            Thread.sleep(100);
+
+            getSpices();
+
+        } catch (Exception e) {
+            log.error("Error updating spice: " + e.toString());
+        }
+    }
+
     public void getSpices() {
         try {
             Document doc = XMLHelper.createDocument();
@@ -213,5 +436,37 @@ public class Serverhandler {
         }
 
     }
+
+    public void deleteSpice(String name) {
+        try {
+            Document doc = XMLHelper.createDocument();
+
+            // Create <request> root
+            Element root = doc.createElement("request");
+
+            // Create <deleteSpice> element
+            Element deleteSpiceEl = doc.createElement("deleteSpice");
+
+            // Create <name> element
+            Element nameEl = XMLHelper.createTextElement(doc, "name", name);
+
+            deleteSpiceEl.appendChild(nameEl);
+            root.appendChild(deleteSpiceEl);
+            doc.appendChild(root);
+
+            // Convert to XML string and send request
+            String xmlString = XMLHelper.convertDocumentToString(doc);
+            log.info("Sending delete request: " + xmlString);
+            out.println(xmlString);
+
+            // Refresh spices list after deletion
+            Thread.sleep(100);
+            getSpices();
+
+        } catch (Exception e) {
+            log.error("Error deleting spice: " + e.toString());
+        }
+    }
+
 }
 
