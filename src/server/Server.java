@@ -1,37 +1,78 @@
 package server;
 
-import common.Logger;
-
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.util.Scanner;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-
 public class Server {
     private static final int PORT = 12345;
-    private static boolean running = true;
     private static final int THREAD_POOL_SIZE = 5;
-    private static ExecutorService pool = Executors.newFixedThreadPool(THREAD_POOL_SIZE);
-    private static Logger logger = new Logger(Server.class.getName());
+    private static final ExecutorService pool = Executors.newFixedThreadPool(THREAD_POOL_SIZE);
+    private static ServerSocket serverSocket;
+    private static boolean running = false;
 
     public static void main(String[] args) {
-        logger.info("Server Starting...");
+        Scanner scanner = new Scanner(System.in);
 
-        try (ServerSocket serverSocket = new ServerSocket(PORT)) {
-            logger.info("Server started on port " + PORT);
+        while (true) {
+            System.out.print("Enter command (start, stop, exit): ");
+            String command = scanner.nextLine().trim().toLowerCase();
 
-            while (running) {
-                Socket clientSocket = serverSocket.accept();
-                logger.info("New client connected: " + clientSocket.getInetAddress());
-                pool.execute(new ClientHandler(clientSocket));
+            if (command.equals("start") && !running) {
+                startServer();
+            } else if (command.equals("stop") && running) {
+                stopServer();
+            } else if (command.equals("exit")) {
+                stopServer();
+                break;
+            } else {
+                System.out.println("Invalid command or server already in that state.");
             }
-        } catch (IOException e) {
-            logger.error("Server error: " + e.getMessage());
-        } finally {
-            pool.shutdown();
         }
+
+        scanner.close();
+        pool.shutdown();
     }
 
+    //Start server :3
+    private static void startServer() {
+        running = true;
+        System.out.println("Server starting on port " + PORT + "...");
+
+        new Thread(() -> {
+            try {
+                serverSocket = new ServerSocket(PORT);
+                System.out.println("Server started on port " + PORT);
+
+                while (running) {
+                    Socket clientSocket = serverSocket.accept();
+                    System.out.println("New client connected: " + clientSocket.getInetAddress());
+                    pool.execute(new ClientHandler(clientSocket));
+                }
+            } catch (IOException e) {
+                if (running) {
+                    System.out.println("Server error: " + e.getMessage());
+                }
+            } finally {
+                stopServer();
+            }
+        }).start();
+    }
+    //STOPPING SERVER
+    private static void stopServer() {
+        if (!running) return;
+
+        running = false;
+        System.out.println("Stopping server...");
+        try {
+            if (serverSocket != null && !serverSocket.isClosed()) {
+                serverSocket.close();
+            }
+        } catch (IOException e) {
+            System.out.println("Error closing server socket: " + e.getMessage());
+        }
+    }
 }
