@@ -11,10 +11,16 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.Socket;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 
 public class ClientHandler implements Runnable {
     private final Socket socket;
     private final Logger logger = new Logger(this.getClass().getName());
+
+      //track all logged in users
+      private static final Set<String> loggedInUsers = Collections.synchronizedSet(new HashSet<>());
 
     public ClientHandler(Socket socket) {
         this.socket = socket;
@@ -54,16 +60,16 @@ public class ClientHandler implements Runnable {
             switch (operation) {
                 case "login":
                     return verifyLogin(doc);
-                case "getUsers":
-                    return XMLManager.readXMLData("data/users.xml");
+                case "logout":
+                    return handleLogout(doc);
                 case "getUser":
                     return XMLManager.readXMLData("data/users.xml");
                 case "addUser":
                     return XMLManager.addUser(doc);
-                case "deleteuser":
-                    return "";
-                case "updateuser":
-                    return "";
+                case "deleteUser":
+                    return XMLManager.deleteUser(doc);
+                case "updateUser":
+                    return XMLManager.updateUser(doc);
                 case "getSpices":
                     return XMLManager.readXMLData("data/spices.xml");
                 case "getSpice":
@@ -71,21 +77,31 @@ public class ClientHandler implements Runnable {
                 case "addSpice":
                     return XMLManager.addSpice(doc);
                 case "deleteSpice":
-                    return XMLManager.addSpice(doc);
+                    return XMLManager.deleteSpice(doc);
                 case "updateSpice":
-                    return "";
+                    return XMLManager.updateSpice(doc);
                 case "getOrders":
                     return XMLManager.readXMLData("data/spices.xml");
                 case "getOrder":
                     return "";
                 case "addOrder":
                     return XMLManager.addSpice(doc);
-                case "deleteOrder":
-                    return XMLManager.addSpice(doc);
+                case "addToCart":
+                    return XMLManager.addToCart(doc);
                 case "updateOrder":
                     return "";
                 case "status":
                     return null;
+                case "getUserCart":
+                    return XMLManager.getUserCart(doc);
+                case "getUserTransactions":
+                    return XMLManager.getUserTransactions(doc);
+                case "deleteOrder":
+                    return XMLManager.deleteOrder(doc);
+                case "getUsers":
+                    return XMLManager.getUsers();
+                case "checkoutCart":
+                    return XMLManager.checkoutCart(doc);
                 default:
                     return "<response><status>error</status><message>Invalid operation</message></response>";
             }
@@ -102,22 +118,46 @@ public class ClientHandler implements Runnable {
  * @param doc The XML file containing users credentials
  * @return It will indicate whether the accound being entered is successful or failed.
  */
-    private String verifyLogin(Document doc) {
-        Document usersDoc = XMLManager.readXMLDocument("users");
-        NodeList users = usersDoc.getElementsByTagName("user");
-        String username = doc.getElementsByTagName("username").item(0).getTextContent();
-        String password = doc.getElementsByTagName("password").item(0).getTextContent();
-        String role;
-        for (int i = 0; i < users.getLength(); i++) {
-            Element userElement = (Element) users.item(i);
-            String storedUsername = userElement.getElementsByTagName("username").item(0).getTextContent();
-            String storedPassword = userElement.getElementsByTagName("password").item(0).getTextContent();
-            if (storedUsername.equals(username) && storedPassword.equals(password)) {
-                role = userElement.getElementsByTagName("role").item(0).getTextContent();
-                return XMLManager.createLoginResXML("ok", role);
-            }
+private String verifyLogin(Document doc) {
+    Document usersDoc = XMLManager.readXMLDocument("users");
+    NodeList users = usersDoc.getElementsByTagName("user");
+    String username = doc.getElementsByTagName("username").item(0).getTextContent();
+    String password = doc.getElementsByTagName("password").item(0).getTextContent();
+
+    synchronized (loggedInUsers) {
+        if (loggedInUsers.contains(username)) {
+            //the user is already logged in somewhere else
+            return XMLManager.createLoginResXML("fail", "");
         }
-        return XMLManager.createLoginResXML("fail", "");
+    }
+
+    for (int i = 0; i < users.getLength(); i++) {
+        Element userElement = (Element) users.item(i);
+        String storedUsername = userElement.getElementsByTagName("username").item(0).getTextContent();
+        String storedPassword = userElement.getElementsByTagName("password").item(0).getTextContent();
+        if (storedUsername.equals(username) && storedPassword.equals(password)) {
+            String role = userElement.getElementsByTagName("role").item(0).getTextContent();
+
+            synchronized (loggedInUsers) {
+                loggedInUsers.add(username);
+            }
+
+            return XMLManager.createLoginResXML("ok", role);
+        }
+    }
+    return XMLManager.createLoginResXML("fail", "");
+}
+
+    private String handleLogout(Document doc) {
+        // <request><logout><username>bob</username></logout></request>
+        String username = doc.getElementsByTagName("username").item(0).getTextContent();
+        logger.info("User " + username + " has logged out.");
+        synchronized (loggedInUsers) {
+            loggedInUsers.remove(username);
+        }
+
+        // Return a simple success response
+        return "<response><logout><status>ok</status></logout></response>";
     }
 
 
