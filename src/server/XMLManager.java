@@ -47,7 +47,7 @@ public class XMLManager {
 
     public static Document readXMLDocument(String filename) {
         try {
-            File file = new File("./data/" + filename + ".xml");
+            File file = new File("brogrammers-main/data/" + filename + ".xml");
             System.out.println(file.getName());
             if (!file.exists()) throw new FileNotFoundException(filename + "not found");
 
@@ -71,7 +71,7 @@ public class XMLManager {
      */
     public static String addUser(Document doc) {
         try {
-            File file = new File("data/users.xml");
+            File file = new File("brogrammers-main/data/users.xml");
             Document userDoc = getOrCreateDocument(file, "users"); // ensure root is <users>
 
             Element root = userDoc.getDocumentElement(); // root <users>
@@ -104,7 +104,7 @@ public class XMLManager {
 
     public static String updateUser(Document doc) {
         try {
-            File file = new File("data/users.xml");
+            File file = new File("brogrammers-main/data/users.xml");
             Document userDoc = getOrCreateDocument(file, "users"); // Ensure root is <users>
 
             Element root = userDoc.getDocumentElement(); // Root <users>
@@ -159,7 +159,7 @@ public class XMLManager {
      */
     public static String addSpice(Document doc) {
         try {
-            File file = new File("data/spices.xml");
+            File file = new File("brogrammers-main/data/spices.xml");
             Document spiceDoc = getOrCreateDocument(file, "spices"); // Ensure root is <spices>
 
             Element root = spiceDoc.getDocumentElement(); // Root <spices>
@@ -190,7 +190,7 @@ public class XMLManager {
 
     public static String updateSpice(Document doc) {
         try {
-            File file = new File("data/spices.xml");
+            File file = new File("brogrammers-main/data/spices.xml");
             Document spiceDoc = getOrCreateDocument(file, "spices"); // Ensure root is <spices>
 
             Element root = spiceDoc.getDocumentElement(); // Root <spices>
@@ -238,7 +238,7 @@ public class XMLManager {
 
     public static String deleteSpice(Document doc) {
         try {
-            File file = new File("data/spices.xml");
+            File file = new File("brogrammers-main/data/spices.xml");
             Document spiceDoc = getOrCreateDocument(file, "spices");
 
             Element root = spiceDoc.getDocumentElement(); // Root <spices>
@@ -267,7 +267,7 @@ public class XMLManager {
 
     public static String deleteUser(Document doc) {
         try {
-            File file = new File("data/users.xml");
+            File file = new File("brogrammers-main/data/users.xml");
             Document userDoc = getOrCreateDocument(file, "users"); // Ensure root is <users>
 
             Element root = userDoc.getDocumentElement(); // Root <users>
@@ -367,7 +367,7 @@ public class XMLManager {
     public static String addToCart(Document doc) {
         try {
             // 1) Parse the request to get user + spice details
-            File file = new File("data/orders.xml");
+            File file = new File("brogrammers-main/data/orders.xml");
             Document orderDoc = getOrCreateDocument(file, "orders");
             Element root = orderDoc.getDocumentElement();
 
@@ -472,7 +472,7 @@ public class XMLManager {
     }
 
     private static int getSpiceStockFromSpicesXML(String spiceName) throws Exception {
-        File file = new File("data/spices.xml");
+        File file = new File("brogrammers-main/data/spices.xml");
         // Load or create the "spices.xml" document
         Document doc = getOrCreateDocument(file, "spices");
         Element root = doc.getDocumentElement(); // <spices>
@@ -495,7 +495,7 @@ public class XMLManager {
 
     //simple decrement - subtract by one
     private static void decrementSpiceStockInSpicesXML(String spiceName) throws Exception {
-        File spicesFile = new File("data/spices.xml");
+        File spicesFile = new File("brogrammers-main/data/spices.xml");
         Document spicesDoc = getOrCreateDocument(spicesFile, "spices");
 
         NodeList spiceNodes = spicesDoc.getElementsByTagName("spice");
@@ -550,7 +550,7 @@ public class XMLManager {
         try {
             //first find the user in the xml file
             String username = doc.getElementsByTagName("username").item(0).getTextContent();
-            File file = new File("data/users.xml");
+            File file = new File("brogrammers-main/data/users.xml");
             Document userDoc = getOrCreateDocument(file, "users");
             NodeList userNodes = userDoc.getElementsByTagName("user");
 
@@ -678,7 +678,7 @@ public class XMLManager {
                 }
             }
 
-            saveXML(orderDoc, new File("data/orders.xml"));
+            saveXML(orderDoc, new File("brogrammers-main/data/orders.xml"));
             return "<response><status>success</status></response>";
 
         } catch (Exception e) {
@@ -688,7 +688,7 @@ public class XMLManager {
     }
 
     private static void incrementSpiceStockInSpicesXML(String spiceName, int amount) {
-        File spicesFile = new File("data/spices.xml");
+        File spicesFile = new File("brogrammers-main/data/spices.xml");
         Document spicesDoc = getOrCreateDocument(spicesFile, "spices");
         NodeList spiceNodes = spicesDoc.getElementsByTagName("spice");
         for (int i = 0; i < spiceNodes.getLength(); i++) {
@@ -710,7 +710,7 @@ public class XMLManager {
             String username = doc.getElementsByTagName("username").item(0).getTextContent();
 
             // 2) Load orders.xml (with root <orders>)
-            File file = new File("data/orders.xml");
+            File file = new File("brogrammers-main/data/orders.xml");
             Document ordersDoc = getOrCreateDocument(file, "orders");  // your method to load or create doc
             Element root = ordersDoc.getDocumentElement();            // <orders>
 

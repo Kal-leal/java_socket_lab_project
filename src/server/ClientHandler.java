@@ -63,7 +63,7 @@ public class ClientHandler implements Runnable {
                 case "logout":
                     return handleLogout(doc);
                 case "getUser":
-                    return XMLManager.readXMLData("data/users.xml");
+                    return XMLManager.readXMLData("brogrammers-main/data/users.xml");
                 case "addUser":
                     return XMLManager.addUser(doc);
                 case "deleteUser":
@@ -71,7 +71,7 @@ public class ClientHandler implements Runnable {
                 case "updateUser":
                     return XMLManager.updateUser(doc);
                 case "getSpices":
-                    return XMLManager.readXMLData("data/spices.xml");
+                    return XMLManager.readXMLData("brogrammers-main/data/spices.xml");
                 case "getSpice":
                     return "";
                 case "addSpice":
@@ -81,7 +81,7 @@ public class ClientHandler implements Runnable {
                 case "updateSpice":
                     return XMLManager.updateSpice(doc);
                 case "getOrders":
-                    return XMLManager.readXMLData("data/spices.xml");
+                    return XMLManager.readXMLData("brogrammers-main/data/spices.xml");
                 case "getOrder":
                     return "";
                 case "addOrder":
