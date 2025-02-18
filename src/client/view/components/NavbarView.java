@@ -6,11 +6,12 @@ import java.awt.event.ActionListener;
 
 public class NavbarView extends JPanel {
     private final JLabel usernameLabel;
-    private final JButton btnCart;
-    private final JButton btnSpices;
+    private final JButton btnViewCart = new JButton("View Cart");
     private final JButton btnLogout;
     private final JButton btnTransaction;
-    private JButton btnUsers;
+    private final JButton btnAddSpice = new JButton("Add Spice");
+
+    private final JButton btnUsers = new JButton("Users");
 
     public NavbarView(boolean isAdmin) {
         setLayout(new BorderLayout());
@@ -21,15 +22,14 @@ public class NavbarView extends JPanel {
         JPanel rightPanel = new JPanel(new FlowLayout());
 
         if(isAdmin){
-            btnUsers = new JButton("Users");
             rightPanel.add(btnUsers);
+            btnTransaction = new JButton("All Transactions");
+            rightPanel.add(btnAddSpice);
+        } else {
+            btnTransaction = new JButton("My Transactions");
+            rightPanel.add(btnViewCart);
         }
-        btnCart = new JButton("Cart");
-        btnSpices = new JButton("Spices");
         btnLogout = new JButton("Logout");
-        btnTransaction = new JButton("Transactions");
-        rightPanel.add(btnSpices);
-        rightPanel.add(btnCart);
         rightPanel.add(btnTransaction);
         rightPanel.add(btnLogout);
 
@@ -41,10 +41,26 @@ public class NavbarView extends JPanel {
 
     public void setUsername(String username) {
         usernameLabel.setText("Hello, " + username + "!");
+
     }
 
     public void addLogoutActionListener(ActionListener listener) {
         btnLogout.addActionListener(listener);
     }
 
+    public void addViewCartActionListener(ActionListener listener) {
+        btnViewCart.addActionListener(listener);
+    }
+
+    public void addViewTransactionsActionListener(ActionListener listener) {
+        btnTransaction.addActionListener(listener);
+    }
+
+    public void addAddSpiceActionListener(ActionListener listener) {
+        btnAddSpice.addActionListener(listener);
+    }
+
+    public void addViewUsersActionListener(ActionListener listener) {
+        btnUsers.addActionListener(listener);
+    }
 }
