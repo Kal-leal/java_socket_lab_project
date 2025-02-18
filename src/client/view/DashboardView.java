@@ -18,7 +18,7 @@ public class DashboardView extends JPanel {
         return spicesView;
     }
 
-    public DashboardView(CardLayout cardLayout, JPanel cardPanel) {
+    public DashboardView() {
         setLayout(new BorderLayout());
         JLabel lblWelcome = new JLabel("Welcome, Admin!", JLabel.CENTER);
         lblWelcome.setFont(new Font("Arial", Font.BOLD, 18));

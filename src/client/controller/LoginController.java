@@ -23,10 +23,11 @@ public class LoginController {
         LoginView loginView = view.getLoginView();
         String username = loginView.getUsername();
         String password = loginView.getPassword();
+        String ipAddress = loginView.getIpAddress();
 
         loginView.clearFields();
         //TODO verify not empty, reset fields
-        serverhandler.connect(username, password);
+        serverhandler.connect(username, password, ipAddress);
         if (userModel.isLoggedIn()) {
             serverhandler.getSpices();
             serverhandler.getSpices();
@@ -34,7 +35,7 @@ public class LoginController {
             view.setLocationRelativeTo(null);
             view.redirect(Routes.DASHBOARD);
         } else {
-            loginView.showMessage("Invalid username or password.");
+            loginView.showMessage("Error while trying to log in!");
         }
 
     }
