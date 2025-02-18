@@ -4,6 +4,8 @@ import client.Routes;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 public class MainView extends JFrame {
 
@@ -22,7 +24,7 @@ public class MainView extends JFrame {
         cardLayout = new CardLayout();
         cardPanel = new JPanel(cardLayout);
 
-        dashboardView = new DashboardView(cardLayout, cardPanel);
+        dashboardView = new DashboardView();
         loginView = new LoginView(this, cardLayout, cardPanel);
 
         // Add the pages (panels) to the card panel
