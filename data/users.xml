@@ -13,7 +13,7 @@
     <user>
         <username>John Daniel Clamor</username>
         <password>12345</password>
-        <role>admin</role>
+        <role>user</role>
     </user>
     <user>
         <username>Luis Quitasol</username>
@@ -23,6 +23,6 @@
     <user>
         <username>Cyrus Ceralde</username>
         <password>cyrus</password>
-        <role>admin</role>
+        <role>user</role>
     </user>
 </users>
