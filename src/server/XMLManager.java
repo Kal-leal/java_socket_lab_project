@@ -72,21 +72,84 @@ public class XMLManager {
     public static String addUser(Document doc) {
         try {
             File file = new File("data/users.xml");
-            Document userDoc = getOrCreateDocument(file, "Users");
+            Document userDoc = getOrCreateDocument(file, "users"); // ensure root is <users>
 
-            Element root = userDoc.getDocumentElement();
-            Element newUser = doc.getDocumentElement();
+            Element root = userDoc.getDocumentElement(); // root <users>
 
-            Node importedNode = userDoc.importNode(newUser, true);
+            // Extract <user> from <request>/<addUser>/<user>
+            Element requestEl = doc.getDocumentElement();
+            // e.g. <addUser> might be inside <request>
+            Element addUserEl = (Element) requestEl.getElementsByTagName("addUser").item(0);
+            Element userEl    = (Element) addUserEl.getElementsByTagName("user").item(0);
+
+            if (userEl == null) {
+                return "<response><status>error</status><message>Invalid user format</message></response>";
+            }
+
+            // Import and append only <user>
+            Node importedNode = userDoc.importNode(userEl, true);
             root.appendChild(importedNode);
 
+            // Save back to XML file
             saveXML(userDoc, file);
+
             return "<response><status>success</status><message>User added successfully</message></response>";
+
         } catch (Exception e) {
             e.printStackTrace();
             return "<response><status>error</status></response>";
         }
     }
+
+
+    public static String updateUser(Document doc) {
+        try {
+            File file = new File("data/users.xml");
+            Document userDoc = getOrCreateDocument(file, "users"); // Ensure root is <users>
+
+            Element root = userDoc.getDocumentElement(); // Root <users>
+
+            // Extract <user> from <request>/<updateUser>
+            Element requestEl = doc.getDocumentElement();
+            Element updateUserEl = (Element) requestEl.getElementsByTagName("updateUser").item(0);
+            Element userEl = (Element) updateUserEl.getElementsByTagName("user").item(0);
+
+            if (userEl == null) {
+                return "<response><status>error</status><message>Invalid user format</message></response>";
+            }
+
+            // Extract values from incoming update request
+            String oldUsername = userEl.getElementsByTagName("oldUsername").item(0).getTextContent();
+            String newUsername = userEl.getElementsByTagName("username").item(0).getTextContent();
+            String newPassword = userEl.getElementsByTagName("password").item(0).getTextContent();
+            String newRole = userEl.getElementsByTagName("role").item(0).getTextContent();
+
+            // Find the existing <user> entry
+            NodeList userNodes = root.getElementsByTagName("user");
+            for (int i = 0; i < userNodes.getLength(); i++) {
+                Element existingUser = (Element) userNodes.item(i);
+                String currentUsername = existingUser.getElementsByTagName("username").item(0).getTextContent();
+
+                if (currentUsername.equals(oldUsername)) {
+                    // ✅ Update values
+                    existingUser.getElementsByTagName("username").item(0).setTextContent(newUsername);
+                    existingUser.getElementsByTagName("password").item(0).setTextContent(newPassword);
+                    existingUser.getElementsByTagName("role").item(0).setTextContent(newRole);
+
+                    // ✅ Save changes
+                    saveXML(userDoc, file);
+                    return "<response><status>success</status><message>User updated successfully</message></response>";
+                }
+            }
+
+            return "<response><status>error</status><message>User not found</message></response>";
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "<response><status>error</status></response>";
+        }
+    }
+
 
     /**
      * Adds a new spice to the spices.xml file.
@@ -202,6 +265,38 @@ public class XMLManager {
         }
     }
 
+    public static String deleteUser(Document doc) {
+        try {
+            File file = new File("data/users.xml");
+            Document userDoc = getOrCreateDocument(file, "users"); // Ensure root is <users>
+
+            Element root = userDoc.getDocumentElement(); // Root <users>
+            Element requestEl = doc.getDocumentElement();
+            Element deleteUserEl = (Element) requestEl.getElementsByTagName("deleteUser").item(0);
+            String username = deleteUserEl.getElementsByTagName("username").item(0).getTextContent();
+
+            // Find the user in the XML document
+            NodeList users = userDoc.getElementsByTagName("user");
+            for (int i = 0; i < users.getLength(); i++) {
+                Element userEl = (Element) users.item(i);
+                String currentUsername = userEl.getElementsByTagName("username").item(0).getTextContent();
+
+                // If user found, remove from XML
+                if (currentUsername.equals(username)) {
+                    root.removeChild(userEl); // Remove from XML
+                    saveXML(userDoc, file); // Save the updated XML to file
+                    return "<response><status>success</status><message>User deleted successfully</message></response>";
+                }
+            }
+
+            return "<response><status>error</status><message>User not found</message></response>";
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "<response><status>error</status></response>";
+        }
+
+    }
 
     /**
      * Creates a new XML document or loads an existing one.
@@ -271,38 +366,154 @@ public class XMLManager {
 
     public static String addToCart(Document doc) {
         try {
+            // 1) Parse the request to get user + spice details
             File file = new File("data/orders.xml");
             Document orderDoc = getOrCreateDocument(file, "orders");
+            Element root = orderDoc.getDocumentElement();
 
-            Element root = orderDoc.getDocumentElement(); // Root <orders>
-
-            // Extract <order> from request
             Element requestEl = doc.getDocumentElement();
             Element addOrderEl = (Element) requestEl.getElementsByTagName("addToCart").item(0);
-            Element orderEl = (Element) addOrderEl.getElementsByTagName("order").item(0);
+            Element orderEl    = (Element) addOrderEl.getElementsByTagName("order").item(0);
+            Element userEl     = (Element) orderEl.getElementsByTagName("user").item(0);
+            Element spiceEl    = (Element) orderEl.getElementsByTagName("spice").item(0);
 
-            if (orderEl == null) {
-                return "<response><status>error</status><message>Invalid order format</message></response>";
+            String username     = userEl.getTextContent();
+            String newSpiceName = spiceEl.getElementsByTagName("name").item(0).getTextContent();
+
+            // The incoming unit price from the client
+            double incomingUnitPrice = Double.parseDouble(
+                    spiceEl.getElementsByTagName("price").item(0).getTextContent()
+            );
+
+            // ---------------------------------------------------------------------
+            // 2) Check if the current stock in "spices.xml" is available (> 0)
+            // ---------------------------------------------------------------------
+            int currentStock = getSpiceStockFromSpicesXML(newSpiceName);
+            if (currentStock < 1) {
+                // Immediately return an error response if out of stock
+                return "<response><status>error</status>"
+                        + "<message>" + newSpiceName + " is out of stock</message></response>";
             }
 
-            Element statusEl = doc.createElement("status");
-            statusEl.setTextContent("In Cart");
-            orderEl.appendChild(statusEl);
+            // ---------------------------------------------------------------------
+            // 3) If there's an existing <order> (with the same user & spice & status=In Cart),
+            //    we increment. Otherwise, create a new <order> with quantity=1.
+            // ---------------------------------------------------------------------
+            NodeList orderNodes = orderDoc.getElementsByTagName("order");
+            Element existingOrderEl = null;
 
-            // Import and append only <order>
-            Node importedNode = orderDoc.importNode(orderEl, true);
-            root.appendChild(importedNode);
+            for (int i = 0; i < orderNodes.getLength(); i++) {
+                Element oEl = (Element) orderNodes.item(i);
+                String orderUser = oEl.getElementsByTagName("user").item(0).getTextContent();
+                Element sEl      = (Element) oEl.getElementsByTagName("spice").item(0);
+                String spiceName = sEl.getElementsByTagName("name").item(0).getTextContent();
+                String status    = oEl.getElementsByTagName("status").item(0).getTextContent();
 
-            // Save to XML file
+                if (orderUser.equals(username)
+                        && spiceName.equals(newSpiceName)
+                        && status.equals("In Cart"))
+                {
+                    existingOrderEl = oEl;
+                    break;
+                }
+            }
+
+            if (existingOrderEl != null) {
+                // Found an existing item in the cart -> increment
+                Element existingSpiceEl = (Element) existingOrderEl.getElementsByTagName("spice").item(0);
+
+                // Old quantity
+                String oldQtyStr = existingSpiceEl.getElementsByTagName("quantity").item(0).getTextContent();
+                int oldQuantity  = Integer.parseInt(oldQtyStr);
+
+                // Old total price
+                String oldPriceStr    = existingSpiceEl.getElementsByTagName("price").item(0).getTextContent();
+                double oldTotalPrice = Double.parseDouble(oldPriceStr);
+
+                // +1 quantity
+                existingSpiceEl.getElementsByTagName("quantity").item(0)
+                        .setTextContent(String.valueOf(oldQuantity + 1));
+                // Price accumulates by + incomingUnitPrice
+                existingSpiceEl.getElementsByTagName("price").item(0)
+                        .setTextContent(String.valueOf(oldTotalPrice + incomingUnitPrice));
+            } else {
+                // No existing item -> create new <order> node with quantity=1
+                spiceEl.getElementsByTagName("quantity").item(0).setTextContent("1");
+                spiceEl.getElementsByTagName("price").item(0)
+                        .setTextContent(String.valueOf(incomingUnitPrice));
+
+                // Add <status>In Cart</status>
+                Element statusEl = doc.createElement("status");
+                statusEl.setTextContent("In Cart");
+                orderEl.appendChild(statusEl);
+
+                // Import into orders.xml
+                Node imported = orderDoc.importNode(orderEl, true);
+                root.appendChild(imported);
+            }
+
+            // ---------------------------------------------------------------------
+            // 4) Decrement the stock in "spices.xml" by 1 -> now "reserved"
+            // ---------------------------------------------------------------------
+            decrementSpiceStockInSpicesXML(newSpiceName);
+
+            // ---------------------------------------------------------------------
+            // 5) Save orders.xml
+            // ---------------------------------------------------------------------
             saveXML(orderDoc, file);
 
-            return "<response><status>success</status><message>Order added successfully</message></response>";
+            return "<response><status>success</status>"
+                    + "<message>Added to cart (merged if existing)</message></response>";
 
         } catch (Exception e) {
             e.printStackTrace();
             return "<response><status>error</status></response>";
         }
     }
+
+    private static int getSpiceStockFromSpicesXML(String spiceName) throws Exception {
+        File file = new File("data/spices.xml");
+        // Load or create the "spices.xml" document
+        Document doc = getOrCreateDocument(file, "spices");
+        Element root = doc.getDocumentElement(); // <spices>
+
+        NodeList spiceNodes = root.getElementsByTagName("spice");
+        for (int i = 0; i < spiceNodes.getLength(); i++) {
+            Element spEl = (Element) spiceNodes.item(i);
+            String name = spEl.getElementsByTagName("name").item(0).getTextContent();
+
+            if (name.equalsIgnoreCase(spiceName)) {
+                // Found the matching <spice>
+                String qtyStr = spEl.getElementsByTagName("quantity").item(0).getTextContent();
+                return Integer.parseInt(qtyStr.trim());
+            }
+        }
+        // If not found, you could return 0 or throw an exception
+        return 0;
+    }
+
+
+    //simple decrement - subtract by one
+    private static void decrementSpiceStockInSpicesXML(String spiceName) throws Exception {
+        File spicesFile = new File("data/spices.xml");
+        Document spicesDoc = getOrCreateDocument(spicesFile, "spices");
+
+        NodeList spiceNodes = spicesDoc.getElementsByTagName("spice");
+        for (int i = 0; i < spiceNodes.getLength(); i++) {
+            Element spiceEl = (Element) spiceNodes.item(i);
+            String name = spiceEl.getElementsByTagName("name").item(0).getTextContent();
+            if (name.equals(spiceName)) {
+                String qtyStr = spiceEl.getElementsByTagName("quantity").item(0).getTextContent();
+                int currentStock = Integer.parseInt(qtyStr);
+                spiceEl.getElementsByTagName("quantity").item(0)
+                        .setTextContent(String.valueOf(currentStock - 1));
+                break;
+            }
+        }
+        // Save the updated spices.xml
+        saveXML(spicesDoc, spicesFile);
+    }
+
 
     public static String getUserCart(Document doc) {
         try {
@@ -335,35 +546,138 @@ public class XMLManager {
         }
     }
 
-    public static String deleteOrder(Document doc) {
+    public static String getUserTransactions(Document doc) {
         try {
-            // 1) Extract username and spiceName from the incoming request
+            //first find the user in the xml file
             String username = doc.getElementsByTagName("username").item(0).getTextContent();
-            String spiceName = doc.getElementsByTagName("name").item(0).getTextContent();
+            File file = new File("data/users.xml");
+            Document userDoc = getOrCreateDocument(file, "users");
+            NodeList userNodes = userDoc.getElementsByTagName("user");
 
-            // 2) Load or create the orders.xml doc
+            String role = "user";
+            for (int i = 0; i < userNodes.getLength(); i++) {
+                Element userEl = (Element) userNodes.item(i);
+                String currentUsername = userEl.getElementsByTagName("username").item(0).getTextContent();
+
+                if (currentUsername.equals(username)) { //find the users role
+                    role = userEl.getElementsByTagName("role").item(0).getTextContent();
+                    break;
+                }
+            }
+
             Document orderDoc = readXMLDocument("orders");
             NodeList orderNodes = orderDoc.getElementsByTagName("order");
 
-            // 3) Iterate over each <order>
+            Document responseDoc = XMLHelper.createDocument();
+            Element root = responseDoc.createElement("response");
+            Element transactionsEl = responseDoc.createElement("transactions");
+
+            //if the user is an admin, return ALL transactions
+            if ("admin".equals(role)) {
+                for (int i = 0; i < orderNodes.getLength(); i++) {
+                    Element orderEl = (Element) orderNodes.item(i);
+                    Node importedNode = responseDoc.importNode(orderEl, true);
+                    transactionsEl.appendChild(importedNode);
+                }
+            } else {
+                //process only the transactions for the given user if not admin
+                for (int i = 0; i < orderNodes.getLength(); i++) {
+                    Element orderEl = (Element) orderNodes.item(i);
+                    String orderUser = orderEl.getElementsByTagName("user").item(0).getTextContent();
+                    String status = orderEl.getElementsByTagName("status").item(0).getTextContent();
+
+                    if (orderUser.equals(username) && status.equals("Shipping Out")) {
+                        Node importedNode = responseDoc.importNode(orderEl, true);
+                        transactionsEl.appendChild(importedNode);
+                    }
+                }
+            }
+
+            root.appendChild(transactionsEl);
+            responseDoc.appendChild(root);
+
+            return XMLHelper.convertDocumentToString(responseDoc);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "<response><status>error</status></response>";
+        }
+    }
+
+
+    public static String getUsers() {
+        try {
+            // Read and parse the users.xml file
+            Document doc = readXMLDocument("users");
+
+            NodeList userNodes = doc.getElementsByTagName("user");
+
+            // Create a new response document
+            Document responseDoc = XMLHelper.createDocument();
+            Element root = responseDoc.createElement("response");
+            Element usersEl = responseDoc.createElement("users");
+
+            for (int i = 0; i < userNodes.getLength(); i++) {
+                Element userEl = (Element) userNodes.item(i);
+
+                // Create a new user element for the response
+                Element newUserEl = responseDoc.createElement("user");
+
+                // Extract and add fields (username, password, role)
+                Element usernameEl = responseDoc.createElement("username");
+                usernameEl.setTextContent(userEl.getElementsByTagName("username").item(0).getTextContent());
+                newUserEl.appendChild(usernameEl);
+
+                Element passwordEl = responseDoc.createElement("password");
+                passwordEl.setTextContent(userEl.getElementsByTagName("password").item(0).getTextContent());
+                newUserEl.appendChild(passwordEl);
+
+                Element roleEl = responseDoc.createElement("role");
+                roleEl.setTextContent(userEl.getElementsByTagName("role").item(0).getTextContent());
+                newUserEl.appendChild(roleEl);
+
+                usersEl.appendChild(newUserEl);
+            }
+
+            root.appendChild(usersEl);
+            responseDoc.appendChild(root);
+
+            return XMLHelper.convertDocumentToString(responseDoc);
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "<response><status>error</status></response>";
+        }
+    }
+
+
+    public static String deleteOrder(Document doc) {
+        try {
+            String username = doc.getElementsByTagName("username").item(0).getTextContent();
+            String spiceName = doc.getElementsByTagName("name").item(0).getTextContent();
+
+            Document orderDoc = readXMLDocument("orders");
+            NodeList orderNodes = orderDoc.getElementsByTagName("order");
+
             for (int i = 0; i < orderNodes.getLength(); i++) {
                 Element orderEl = (Element) orderNodes.item(i);
-
-                // e.g. <user>user</user>
                 String orderUser = orderEl.getElementsByTagName("user").item(0).getTextContent();
-
-                // e.g. <spice><name>X</name><price>...</price></spice>
                 Element spiceEl = (Element) orderEl.getElementsByTagName("spice").item(0);
                 String orderSpiceName = spiceEl.getElementsByTagName("name").item(0).getTextContent();
 
-                // 4) If both user & spice match, remove the <order> node
                 if (orderUser.equals(username) && orderSpiceName.equals(spiceName)) {
+                    // 1) read how many this user had
+                    int cartQuantity = Integer.parseInt(spiceEl.getElementsByTagName("quantity").item(0).getTextContent());
+
+                    // 2) increment the spices.xml by cartQuantity
+                    incrementSpiceStockInSpicesXML(spiceName, cartQuantity);
+
+                    // 3) remove the <order> from orders.xml
                     orderEl.getParentNode().removeChild(orderEl);
                     break;
                 }
             }
 
-            // 5) Save changes back to data/orders.xml
             saveXML(orderDoc, new File("data/orders.xml"));
             return "<response><status>success</status></response>";
 
@@ -372,6 +686,23 @@ public class XMLManager {
             return "<response><status>error</status></response>";
         }
     }
+
+    private static void incrementSpiceStockInSpicesXML(String spiceName, int amount) {
+        File spicesFile = new File("data/spices.xml");
+        Document spicesDoc = getOrCreateDocument(spicesFile, "spices");
+        NodeList spiceNodes = spicesDoc.getElementsByTagName("spice");
+        for (int i = 0; i < spiceNodes.getLength(); i++) {
+            Element sEl = (Element) spiceNodes.item(i);
+            String sName = sEl.getElementsByTagName("name").item(0).getTextContent();
+            if (sName.equals(spiceName)) {
+                int oldQuantity = Integer.parseInt(sEl.getElementsByTagName("quantity").item(0).getTextContent());
+                sEl.getElementsByTagName("quantity").item(0).setTextContent(String.valueOf(oldQuantity + amount));
+                break;
+            }
+        }
+        saveXML(spicesDoc, spicesFile);
+    }
+
 
     public static String checkoutCart(Document doc) {
         try {
