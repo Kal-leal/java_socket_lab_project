@@ -548,7 +548,7 @@ public class XMLManager {
 
     public static String getUserTransactions(Document doc) {
         try {
-            //first find the user in the xml file
+            // 1) Find the user in the XML file
             String username = doc.getElementsByTagName("username").item(0).getTextContent();
             File file = new File("brogrammers-main/data/users.xml");
             Document userDoc = getOrCreateDocument(file, "users");
@@ -559,40 +559,65 @@ public class XMLManager {
                 Element userEl = (Element) userNodes.item(i);
                 String currentUsername = userEl.getElementsByTagName("username").item(0).getTextContent();
 
-                if (currentUsername.equals(username)) { //find the users role
+                if (currentUsername.equals(username)) { // Find the user's role
                     role = userEl.getElementsByTagName("role").item(0).getTextContent();
                     break;
                 }
             }
 
+            // 2) Read orders.xml
             Document orderDoc = readXMLDocument("orders");
             NodeList orderNodes = orderDoc.getElementsByTagName("order");
 
+            // 3) Create response XML document
             Document responseDoc = XMLHelper.createDocument();
             Element root = responseDoc.createElement("response");
             Element transactionsEl = responseDoc.createElement("transactions");
 
-            //if the user is an admin, return ALL transactions
+            // 4) If the user is an admin, return ALL transactions with user info
             if ("admin".equals(role)) {
                 for (int i = 0; i < orderNodes.getLength(); i++) {
                     Element orderEl = (Element) orderNodes.item(i);
+
+                    // Extract user and status
+                    String orderUser = orderEl.getElementsByTagName("user").item(0).getTextContent();
+                    String status = orderEl.getElementsByTagName("status").item(0).getTextContent();
+
+                    // Create <transaction> element
+                    Element transactionEl = responseDoc.createElement("transaction");
+
+                    // Add user element
+                    Element userElement = responseDoc.createElement("user");
+                    userElement.setTextContent(orderUser);
+                    transactionEl.appendChild(userElement);
+
+                    // Add status element
+                    Element statusElement = responseDoc.createElement("status");
+                    statusElement.setTextContent(status);
+                    transactionEl.appendChild(statusElement);
+
+                    // Import and add the order element
                     Node importedNode = responseDoc.importNode(orderEl, true);
-                    transactionsEl.appendChild(importedNode);
+                    transactionEl.appendChild(importedNode);
+
+                    // Append transaction to transactions list
+                    transactionsEl.appendChild(transactionEl);
                 }
             } else {
-                //process only the transactions for the given user if not admin
+                // 5) Process only the transactions for the given user if not admin
                 for (int i = 0; i < orderNodes.getLength(); i++) {
                     Element orderEl = (Element) orderNodes.item(i);
                     String orderUser = orderEl.getElementsByTagName("user").item(0).getTextContent();
                     String status = orderEl.getElementsByTagName("status").item(0).getTextContent();
 
-                    if (orderUser.equals(username) && status.equals("Shipping Out")) {
+                    if (orderUser.equals(username) && (status.equals("For Shipping") || status.equals("Shipping Out"))) {
                         Node importedNode = responseDoc.importNode(orderEl, true);
                         transactionsEl.appendChild(importedNode);
                     }
                 }
             }
 
+            // 6) Finalize response document
             root.appendChild(transactionsEl);
             responseDoc.appendChild(root);
 
@@ -603,6 +628,7 @@ public class XMLManager {
             return "<response><status>error</status></response>";
         }
     }
+
 
 
     public static String getUsers() {
@@ -727,8 +753,8 @@ public class XMLManager {
                 Element statusEl = (Element) orderEl.getElementsByTagName("status").item(0);
 
                 if (orderUser.equals(username) && statusEl.getTextContent().equals("In Cart")) {
-                    // 4) Update <status> to "Shipping Out"
-                    statusEl.setTextContent("Shipping Out");
+                    // 4) Update <status> to "For Shipping"
+                    statusEl.setTextContent("For Shipping");
                     updatedAny = true;
                 }
             }
@@ -743,6 +769,55 @@ public class XMLManager {
         } catch (Exception e) {
             e.printStackTrace();
             return "<response><status>error</status><message>Failed to checkout cart</message></response>";
+        }
+    }
+
+    public static String updateOrderStatus(Document doc) {
+        try {
+            // Extract username & spice name from <request>/<updateOrderStatus>
+            String username = doc.getElementsByTagName("username").item(0).getTextContent();
+            String spiceName = doc.getElementsByTagName("spice").item(0).getTextContent();
+            String status = doc.getElementsByTagName("status").item(0).getTextContent();
+
+            // Load orders.xml
+            File file = new File("brogrammers-main/data/orders.xml");
+            Document ordersDoc = getOrCreateDocument(file, "orders");
+            NodeList orderNodes = ordersDoc.getElementsByTagName("order");
+
+            boolean updated = false;
+
+            for (int i = 0; i < orderNodes.getLength(); i++) {
+                Element orderEl = (Element) orderNodes.item(i);
+                String orderUser = orderEl.getElementsByTagName("user").item(0).getTextContent();
+                Element spiceEl = (Element) orderEl.getElementsByTagName("spice").item(0);
+                String orderSpiceName = spiceEl.getElementsByTagName("name").item(0).getTextContent();
+
+                if (orderUser.equals(username) && orderSpiceName.equals(spiceName)) {
+                    if (status.equals("Approved")) {
+                        // APPROVE: Change status to "Shipping Out"
+                        orderEl.getElementsByTagName("status").item(0).setTextContent("Shipping Out");
+                    } else if (status.equals("Denied")) {
+                        // DENY: Return spice to stock & remove order
+                        int cartQuantity = Integer.parseInt(spiceEl.getElementsByTagName("quantity").item(0).getTextContent());
+                        incrementSpiceStockInSpicesXML(spiceName, cartQuantity);
+                        orderEl.getParentNode().removeChild(orderEl);
+                    }
+                    updated = true;
+                    break;
+                }
+            }
+
+            // Save changes if any updates were made
+            if (updated) {
+                saveXML(ordersDoc, file);
+                return "<response><status>success</status><message>Order updated successfully</message></response>";
+            } else {
+                return "<response><status>error</status><message>Order not found</message></response>";
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+            return "<response><status>error</status><message>Failed to update order</message></response>";
         }
     }
 
