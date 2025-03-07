@@ -1,5 +1,3 @@
-package client;
-
 import client.controller.MainController;
 import client.view.DashboardView;
 import client.view.components.NavbarView;
@@ -21,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.Socket;
+import java.net.SocketException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,7 +47,8 @@ public class Serverhandler {
 
             String role = getRole(loginRes);
             if (role == null) {
-//                mainController.getMainView().getLoginView().showMessage("Incorrect username/password");
+                String errorMessage = getLoginErrorMessage(loginRes); // Extracts a more specific error message
+                mainController.getMainView().getLoginView().showMessage(errorMessage);
                 return;
             }
             boolean isAdmin = role.equals("admin");
@@ -74,15 +74,36 @@ public class Serverhandler {
                             }
                         }
                     }
+                } catch (SocketException se) {
+                    System.out.println("Server connection lost");
+                    SwingUtilities.invokeLater(() -> {
+                        JOptionPane.showMessageDialog(null, "Server connection has been lost. Redirecting to login...", "Connection Lost", JOptionPane.WARNING_MESSAGE);
+                        mainController.getMainView().redirect(Routes.LOGIN); // Redirect to log in
+                    });
                 } catch (Exception e) {
-                    System.out.println(e);
+                    System.out.println("Server gone byebye");
                 }
             });
             listenerThread.start();
 
         } catch (IOException e) {
+            JOptionPane.showMessageDialog(null, "Error connecting to the server, server may be offline...", "Connection Error", JOptionPane.WARNING_MESSAGE);
             System.out.println(e);
         }
+    }
+
+    /**
+     * Extracts specific login error messages from the server response.
+     */
+    private String getLoginErrorMessage(String loginRes) {
+        if (loginRes.contains("User already logged in")) {
+            return "This account is already logged in on another device.";
+        } else if (loginRes.contains("Incorrect password")) {
+            return "Incorrect password. Please try again.";
+        } else if (loginRes.contains("User does not exist")) {
+            return "No account found with this username.";
+        }
+        return "Login failed. Please check your credentials.";
     }
 
     private String processRequest(String request) {
@@ -140,6 +161,7 @@ public class Serverhandler {
 
     private String parseSpices(Document doc) {
         NodeList spiceNodes = doc.getElementsByTagName("spice");
+
         List<Spice> spices = new ArrayList<>();
 
         for (int i = 0; i < spiceNodes.getLength(); i++) {
@@ -193,11 +215,17 @@ public class Serverhandler {
             Element orderElement = (Element) orderNodes.item(i);
             Element spiceElement = (Element) orderElement.getElementsByTagName("spice").item(0);
 
+            // Extract order details
             String name = spiceElement.getElementsByTagName("name").item(0).getTextContent();
             double price = Double.parseDouble(spiceElement.getElementsByTagName("price").item(0).getTextContent());
             int quantity = Integer.parseInt(spiceElement.getElementsByTagName("quantity").item(0).getTextContent());
 
-            transactionItems.add(new Spice(name, price, quantity));
+            // Extract new fields: Username & Status
+            String username = orderElement.getElementsByTagName("user").item(0).getTextContent();
+            String status = orderElement.getElementsByTagName("status").item(0).getTextContent();
+
+            // Add new parameters to the Spice object
+            transactionItems.add(new Spice(name, price, quantity, username, status));
         }
 
         //2. Schedule the UI update on the Event Dispatch Thread (EDT)
@@ -208,6 +236,7 @@ public class Serverhandler {
 
         return null;
     }
+
 
     private String parseUsers(Document doc) {
         NodeList userNodes = doc.getElementsByTagName("user");
@@ -357,6 +386,33 @@ public class Serverhandler {
             out.println(xmlString);
         } catch (Exception e) {
             log.error("Error checking out cart: " + e.toString());
+        }
+    }
+
+    public void updateOrderStatus(Spice spice, boolean approve) {
+        try {
+            Document doc = XMLHelper.createDocument();
+            Element root = doc.createElement("request");
+            Element updateOrderEl = doc.createElement("updateOrderStatus");
+
+            // Order details
+            Element userEl = XMLHelper.createTextElement(doc, "username", spice.getUsername());
+            Element spiceNameEl = XMLHelper.createTextElement(doc, "spice", spice.getName());
+            Element statusEl = XMLHelper.createTextElement(doc, "status", approve ? "Approved" : "Denied");
+
+            // Append details to the request
+            updateOrderEl.appendChild(userEl);
+            updateOrderEl.appendChild(spiceNameEl);
+            updateOrderEl.appendChild(statusEl);
+            root.appendChild(updateOrderEl);
+            doc.appendChild(root);
+
+            // Convert to XML string and send
+            String xmlString = XMLHelper.convertDocumentToString(doc);
+            log.info("Sending order update request: " + xmlString);
+            out.println(xmlString);
+        } catch (Exception e) {
+            log.error("Error updating order status: " + e.toString());
         }
     }
 
@@ -647,5 +703,3 @@ public class Serverhandler {
         }
     }
 }
-
-
