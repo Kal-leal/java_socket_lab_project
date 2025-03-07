@@ -21,6 +21,7 @@ import javax.swing.table.TableCellRenderer;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.List;
+import javax.swing.Timer;
 
 public class DashboardController {
     private final MainView mainView;
@@ -30,6 +31,7 @@ public class DashboardController {
     private final Serverhandler serverHandler;
     private List<Spice> currentSpices = new ArrayList<>();
     private JFrame cartFrame; //this jframe is so that you can only have one cart window open at a time
+    private Timer refreshTimer;
 
     public DashboardController(MainView mainView, UserModel userModel, Serverhandler serverHandler) {
         this.mainView = mainView;
@@ -37,6 +39,8 @@ public class DashboardController {
         this.serverHandler = serverHandler;
         this.dashboardView = mainView.getDashboardView();
         this.navbarView = mainView.getDashboardView().getNavbarView();
+
+        startAutoRefresh();
 
         //IF WINDOW CLOSEST THEN LOG OUT
         mainView.addWindowListener(new WindowAdapter() {
@@ -51,6 +55,12 @@ public class DashboardController {
         addAdminListeners(this.navbarView);
         addViewTransactionsListener(this.navbarView);
         addSearchListener();
+    }
+
+    // 🔹 Start a timer that refreshes spices every 5 seconds
+    private void startAutoRefresh() {
+        refreshTimer = new Timer(5000, e -> serverHandler.getSpices());
+        refreshTimer.start();
     }
 
     public List<Spice> getCurrentSpices() {
@@ -97,7 +107,7 @@ public class DashboardController {
         List<Spice> spices = serverHandler.getLatestSpices();  // Get latest spices
         List<Spice> filteredSpices = new ArrayList<>();
 
-        //
+
         for (Spice spice : spices) {
             if (spice.getName().toLowerCase().contains(query)) {
                 filteredSpices.add(spice);
@@ -119,36 +129,37 @@ public class DashboardController {
     public void updateSpicesTable(List<Spice> spices) {
         currentSpices = spices;  // Store latest spices list
 
-        DefaultTableModel tableModel = dashboardView.getSpicesView().getTableModel();
+        // 🔹 Define column names
+        String[] columnNames = userModel.isAdmin() ?
+                new String[]{"Name", "Price", "Stock", "Update", "Delete"} :
+                new String[]{"Name", "Price", "Stock", "Action", ""};
 
+        DefaultTableModel tableModel = new DefaultTableModel(columnNames, 0); // ✅ Correctly setting column names
         JTable spiceTable = dashboardView.getSpicesView().spiceTable;
 
+        for (Spice spice : spices) {
+            if (userModel.isAdmin()) { // If user is admin, add Update/Delete buttons
+                JButton updateButton = new JButton("Update");
+                JButton deleteButton = new JButton("Delete");
 
+                updateButton.addActionListener(e -> showUpdateSpiceDialog(spice));
+                deleteButton.addActionListener(e -> {
+                    int confirm = JOptionPane.showConfirmDialog(
+                            null,
+                            "Are you sure you want to delete " + spice.getName() + "?",
+                            "Confirm Deletion",
+                            JOptionPane.YES_NO_OPTION
+                    );
+                    if (confirm == JOptionPane.YES_OPTION) {
+                        serverHandler.deleteSpice(spice.getName());
+                    }
+                });
 
-        if (tableModel != null) {
-            tableModel.setRowCount(0);  // Clear existing rows
-
-            for (Spice spice : spices) {
-                if (userModel.isAdmin()) { //if user is admin then have update/delet ebuttons
-                    JButton updateButton = new JButton("Update");
-                    JButton deleteButton = new JButton("Delete");
-
-                    updateButton.addActionListener(e -> showUpdateSpiceDialog(spice));
-                    deleteButton.addActionListener(e -> {
-                        int confirm = JOptionPane.showConfirmDialog(
-                                null,
-                                "Are you sure you want to delete " + spice.getName() + "?",
-                                "Confirm Deletion",
-                                JOptionPane.YES_NO_OPTION
-                        );
-
-                        if (confirm == JOptionPane.YES_OPTION) {
-                            serverHandler.deleteSpice(spice.getName());
-                        }
-                    });
-                    tableModel.addRow(new Object[]{spice.getName(), spice.getPrice(), spice.getStock(), updateButton, deleteButton});
-                } else { //if user is not admin have add to cart button
-                    JButton addToCartButton = new JButton("Add to Cart");
+                tableModel.addRow(new Object[]{spice.getName(), spice.getPrice(), spice.getStock(), updateButton, deleteButton});
+            } else { // If user is not admin, add "Add to Cart" button
+                JButton addToCartButton;
+                if (spice.getStock() > 0) {
+                    addToCartButton = new JButton("Add to Cart");
                     addToCartButton.addActionListener(e -> {
                         int confirm = JOptionPane.showConfirmDialog(
                                 null,
@@ -156,39 +167,46 @@ public class DashboardController {
                                 "Confirm",
                                 JOptionPane.YES_NO_OPTION
                         );
-
                         if (confirm == JOptionPane.YES_OPTION) {
                             serverHandler.addToCart(userModel.getUsername(), spice);
 
-
-                            //refresh page after adding to cart so the quantity is updated
+                            // Refresh page after adding to cart so the quantity is updated
                             try {
                                 Thread.sleep(100);
                             } catch (InterruptedException ex) {
                                 throw new RuntimeException(ex);
                             }
-
                             serverHandler.getSpices();
-
                         }
                     });
-                    tableModel.addRow(new Object[]{spice.getName(), spice.getPrice(), spice.getStock(), addToCartButton, ""});
+                } else {
+                    addToCartButton = new JButton("Out of Stock");
+                    addToCartButton.setEnabled(false);
                 }
+                tableModel.addRow(new Object[]{spice.getName(), spice.getPrice(), spice.getStock(), addToCartButton, ""});
             }
         }
+
+        // ✅ Set the updated model to the table
+        spiceTable.setModel(tableModel);
+
+        // ✅ Ensure column rendering works
         if (userModel.isAdmin()) {
-            //button renderer and editor for UPDATE button
-            spiceTable.getColumnModel().getColumn(3).setCellRenderer((TableCellRenderer) new ButtonRenderer());
+            // Renderer and editor for UPDATE button
+            spiceTable.getColumnModel().getColumn(3).setCellRenderer(new ButtonRenderer());
             spiceTable.getColumnModel().getColumn(3).setCellEditor(new ButtonEditor(spiceTable));
-            //button renderer and editor for DELETE button
+            // Renderer and editor for DELETE button
             spiceTable.getColumnModel().getColumn(4).setCellRenderer(new ButtonRenderer());
             spiceTable.getColumnModel().getColumn(4).setCellEditor(new ButtonEditor(spiceTable));
         } else {
-            //button renderer and editor for ADD TO CART button
-            spiceTable.getColumnModel().getColumn(3).setCellRenderer((TableCellRenderer) new ButtonRenderer());
+            // Renderer and editor for ADD TO CART button
+            spiceTable.getColumnModel().getColumn(3).setCellRenderer(new ButtonRenderer());
             spiceTable.getColumnModel().getColumn(3).setCellEditor(new ButtonEditor(spiceTable));
         }
+
+        // Prevent editing of cells
         spiceTable.setDefaultEditor(Object.class, null);
+
         spiceTable.revalidate();
         spiceTable.repaint();
     }
@@ -279,44 +297,103 @@ public class DashboardController {
     }
 
     public void updateTransactionsTable(List<Spice> transactionItems) {
-        // Create a separate window to display cart items
-        JFrame cartFrame = new JFrame("Your Transactions - " + userModel.getUsername());
-        cartFrame.setSize(500, 300);
-        cartFrame.setLayout(new BorderLayout());
-        cartFrame.setLocationRelativeTo(null);
-        // Use a table model with columns for the cart
-        DefaultTableModel cartTableModel = new DefaultTableModel(
-                new String[]{"Spice", "Price", "Quantity", "Status"}, 0
-        );
+        // Create a separate window to display transactions
+        JFrame transactionsFrame = new JFrame("Your Transactions - " + userModel.getUsername());
+        transactionsFrame.setSize(600, 300);
+        transactionsFrame.setLayout(new BorderLayout());
+        transactionsFrame.setLocationRelativeTo(null);
 
-        JTable cartTable = new JTable(cartTableModel);
+        // Determine table structure based on admin status
+        String[] columnNames = userModel.isAdmin()
+                ? new String[]{"User", "Spice", "Price", "Quantity", "Status", "Action 1", "Action 2"}  // Admin view
+                : new String[]{"Spice", "Price", "Quantity", "Status"};         // Regular user view
+
+        DefaultTableModel transactionsTableModel = new DefaultTableModel(columnNames, 0);
+        JTable transactionsTable = new JTable(transactionsTableModel);
 
         // Populate the table model
         for (Spice spice : transactionItems) {
-
-            cartTableModel.addRow(new Object[] {
-                    spice.getName(),
-                    spice.getPrice(),
-                    spice.getStock(),
-                    "Shipping Out"
-            });
+            if (userModel.isAdmin()) {
+                JButton approveButton = new JButton("Approve");
+                approveButton.addActionListener(e -> {
+                    int confirm = JOptionPane.showConfirmDialog(
+                            transactionsFrame,
+                            "Approve order " + spice.getName() + " of user " + spice.getUsername() + "?",
+                            "Confirm Approve",
+                            JOptionPane.YES_NO_OPTION
+                    );
+                    if (confirm == JOptionPane.YES_OPTION) {
+                        serverHandler.updateOrderStatus(spice, true); //APPROVE ORDER
+                        JOptionPane.showMessageDialog(transactionsFrame, "Order has been approved.");
+                        int selectedRow = transactionsTable.getSelectedRow();
+                        if (selectedRow >= 0) {
+//                            transactionsTableModel.removeRow(selectedRow);
+                        }
+                    }
+                });
+                JButton denyButton = new JButton("Deny");
+                denyButton.addActionListener(e -> {
+                    int confirm = JOptionPane.showConfirmDialog(
+                            transactionsFrame,
+                            "Deny order " + spice.getName() + " of user \"" + spice.getUsername() + "\"?",
+                            "Confirm Deny",
+                            JOptionPane.YES_NO_OPTION
+                    );
+                    if (confirm == JOptionPane.YES_OPTION) {
+                        serverHandler.updateOrderStatus(spice, false); //DENY ORDER
+                        JOptionPane.showMessageDialog(transactionsFrame, "Order has been denied.");
+                        int selectedRow = transactionsTable.getSelectedRow();
+                        if (selectedRow >= 0) {
+//                            transactionsTableModel.removeRow(selectedRow);
+                        }
+                    }
+                });
+                // Admin: Show user info, spice, price, quantity, and status
+                transactionsTableModel.addRow(new Object[]{
+                        spice.getUsername(),  // New field
+                        spice.getName(),
+                        spice.getPrice(),
+                        spice.getStock(),
+                        spice.getStatus(),     // New field
+                        approveButton,
+                        denyButton,
+                });
+            } else {
+                // Regular user: Only show spice, price, quantity, and status
+                transactionsTableModel.addRow(new Object[]{
+                        spice.getName(),
+                        spice.getPrice(),
+                        spice.getStock(),
+                        spice.getStatus()
+                });
+            }
         }
 
         JButton doneButton = new JButton("Done");
-        doneButton.addActionListener(e -> cartFrame.dispose());
+        doneButton.addActionListener(e -> transactionsFrame.dispose());
 
         // Add table & buttons to the frame
-        cartFrame.add(new JScrollPane(cartTable), BorderLayout.CENTER);
+        transactionsFrame.add(new JScrollPane(transactionsTable), BorderLayout.CENTER);
 
         JPanel buttonPanel = new JPanel();
         buttonPanel.add(doneButton);
-        cartFrame.add(buttonPanel, BorderLayout.SOUTH);
+        transactionsFrame.add(buttonPanel, BorderLayout.SOUTH);
 
-        cartTable.setDefaultEditor(Object.class, null);
+        // Set up cell renderers/editors for the two "action" columns
+        if (userModel.isAdmin()) {
+            transactionsTable.getColumnModel().getColumn(5).setCellRenderer(new ButtonRenderer());
+            transactionsTable.getColumnModel().getColumn(5).setCellEditor(new ButtonEditor(transactionsTable));
+            transactionsTable.getColumnModel().getColumn(6).setCellRenderer(new ButtonRenderer());
+            transactionsTable.getColumnModel().getColumn(6).setCellEditor(new ButtonEditor(transactionsTable));
+        }
 
-        // Finally, display the cart window
-        cartFrame.setVisible(true);
+        transactionsTable.setDefaultEditor(Object.class, null);
+
+        // Finally, display the transactions window
+        transactionsFrame.setVisible(true);
     }
+
+
 
     public void updateUsersTable(List<User> users) {
         // Create a separate window to display users
