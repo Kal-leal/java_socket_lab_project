@@ -25,17 +25,20 @@ public class LoginController {
         String password = loginView.getPassword();
         String ipAddress = loginView.getIpAddress();
 
+        if (username.isEmpty() || password.isEmpty() || ipAddress.isEmpty()) {
+            loginView.showMessage("All fields must be filled in.");
+            return;
+        }
+
         loginView.clearFields();
-        //TODO verify not empty, reset fields
         serverhandler.connect(username, password, ipAddress);
         if (userModel.isLoggedIn()) {
-            serverhandler.getSpices();
             serverhandler.getSpices();
             view.setSize(1000, 500);
             view.setLocationRelativeTo(null);
             view.redirect(Routes.DASHBOARD);
         } else {
-            loginView.showMessage("Error while trying to log in!");
+            loginView.showMessage("User is already logged in!");
         }
 
     }
