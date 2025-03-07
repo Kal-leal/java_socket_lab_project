@@ -1,3 +1,5 @@
+package client;
+
 import client.controller.MainController;
 import client.view.DashboardView;
 import client.view.components.NavbarView;

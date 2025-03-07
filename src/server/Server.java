@@ -1,6 +1,7 @@
 package server;
 
 import java.io.IOException;
+import java.net.Inet4Address;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.Scanner;
@@ -18,23 +19,20 @@ public class Server {
         Scanner scanner = new Scanner(System.in);
 
         while (true) {
-            System.out.print("Enter command (start, stop, exit): ");
+            System.out.println("Enter command (start, stop, exit): ");
             String command = scanner.nextLine().trim().toLowerCase();
-
             if (command.equals("start") && !running) {
                 startServer();
             } else if (command.equals("stop") && running) {
                 stopServer();
             } else if (command.equals("exit")) {
-                stopServer();
-                break;
+                System.out.println("Server is exiting.");
+                scanner.close();
+                System.exit(0);
             } else {
                 System.out.println("Invalid command or server already in that state.");
             }
         }
-
-        scanner.close();
-        pool.shutdown();
     }
 
     //Start server :3
@@ -45,7 +43,8 @@ public class Server {
         new Thread(() -> {
             try {
                 serverSocket = new ServerSocket(PORT);
-                System.out.println("Server started on port " + PORT);
+                String IP = String.valueOf(Inet4Address.getLocalHost());
+                System.out.println("Server started on port " + PORT + " on: " + IP);
 
                 while (running) {
                     Socket clientSocket = serverSocket.accept();
@@ -70,6 +69,7 @@ public class Server {
         try {
             if (serverSocket != null && !serverSocket.isClosed()) {
                 serverSocket.close();
+                pool.shutdown();
             }
         } catch (IOException e) {
             System.out.println("Error closing server socket: " + e.getMessage());
