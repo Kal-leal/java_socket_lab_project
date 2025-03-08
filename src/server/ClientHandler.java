@@ -80,6 +80,8 @@ public class ClientHandler implements Runnable {
                     return XMLManager.deleteSpice(doc);
                 case "updateSpice":
                     return XMLManager.updateSpice(doc);
+                case "updateOrderStatus":
+                    return XMLManager.updateOrderStatus(doc);
                 case "getOrders":
                     return XMLManager.readXMLData("brogrammers-main/data/spices.xml");
                 case "getOrder":
@@ -127,7 +129,7 @@ private String verifyLogin(Document doc) {
     synchronized (loggedInUsers) {
         if (loggedInUsers.contains(username)) {
             //the user is already logged in somewhere else
-            return XMLManager.createLoginResXML("fail", "");
+            return XMLManager.createLoginResXML("fail", "User already logged in");
         }
     }
 
